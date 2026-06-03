@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cart - ShopEasy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+ 
+  <nav class="bg-[#1a1a2e] px-10 py-4 flex justify-between items-center sticky top-0 z-50">
+    <a href="index.html" class="text-white text-xl font-bold">🛍️ ShopEasy</a>
+    <div class="flex gap-6 items-center">
+      <a href="index.html" class="text-gray-300 hover:text-white text-sm">Home</a>
+      <a href="orders.html" class="text-gray-300 hover:text-white text-sm">My Orders</a>
+      <a id="auth-link" href="login.html"
+        class="bg-white text-[#1a1a2e] text-xs font-semibold px-4 py-2 rounded-full hover:bg-gray-200 transition">
+        Login
+      </a>
+    </div>
+  </nav>
+
+  <div class="max-w-6xl mx-auto px-6 py-10">
+    <h1 class="text-3xl font-bold text-gray-800 mb-8">🛒 Your Cart</h1>
+
+    <!-- EMPTY CART -->
+    <div id="empty-cart" class="hidden text-center py-24">
+      <div class="text-6xl mb-4">🛍️</div>
+      <p class="text-gray-400 text-lg mb-6">Your cart is empty</p>
+      <a href="index.html"
+        class="bg-[#1a1a2e] text-white px-8 py-3 rounded-full text-sm font-semibold hover:bg-[#16213e] transition">
+        Continue Shopping
+      </a>
+    </div>
+
+    
+    <div id="cart-content" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+      
+      <div class="lg:col-span-2 flex flex-col gap-4" id="cart-items"></div>
+
+      
+      <div class="bg-white rounded-2xl shadow-sm p-6 h-fit sticky top-24">
+        <h2 class="text-lg font-bold text-gray-800 mb-6">Order Summary</h2>
+
+        <div class="flex flex-col gap-3 text-sm text-gray-600 mb-6">
+          <div class="flex justify-between">
+            <span>Subtotal</span>
+            <span id="subtotal">₹0</span>
+          </div>
+          <div class="flex justify-between">
+            <span>Delivery</span>
+            <span id="delivery" class="text-green-600">Free</span>
+          </div>
+          <div class="flex justify-between">
+            <span>Discount</span>
+            <span class="text-green-600">-₹0</span>
+          </div>
+          <div class="border-t border-gray-100 pt-3 flex justify-between font-bold text-gray-800 text-base">
+            <span>Total</span>
+            <span id="total">₹0</span>
+          </div>
+        </div>
+
+        <button onclick="placeOrder()"
+          class="w-full bg-[#1a1a2e] text-white py-3 rounded-xl font-semibold hover:bg-[#16213e] transition text-sm mb-3">
+          Place Order →
+        </button>
+        <a href="index.html"
+          class="block text-center text-sm text-gray-400 hover:text-gray-600 transition">
+          ← Continue Shopping
+        </a>
+
+        <!-- Trust badges -->
+        <div class="border-t border-gray-100 mt-6 pt-4 flex justify-around text-center">
+          <div>
+            <div class="text-lg">🔒</div>
+            <p class="text-xs text-gray-400 mt-1">Secure</p>
+          </div>
+          <div>
+            <div class="text-lg">🚚</div>
+            <p class="text-xs text-gray-400 mt-1">Fast Delivery</p>
+          </div>
+          <div>
+            <div class="text-lg">↩️</div>
+            <p class="text-xs text-gray-400 mt-1">Easy Return</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:5000/api';
+
+    function updateAuthLink() {
+      const user = localStorage.getItem('user');
+      const link = document.getElementById('auth-link');
+      if (user) {
+        const parsed = JSON.parse(user);
+        link.textContent = `👋 ${parsed.name.split(' ')[0]}`;
+        link.href = '#';
+        link.onclick = () => {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          window.location.reload();
+        };
+      }
+    }
+
+    function loadCart() {
+      const cart = JSON.parse(localStorage.getItem('cart')) || [];
+
+      if (cart.length === 0) {
+        document.getElementById('empty-cart').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('cart-content').classList.remove('hidden');
+      renderItems(cart);
+      updateSummary(cart);
+    }
+
+    function renderItems(cart) {
+      const container = document.getElementById('cart-items');
+      container.innerHTML = cart.map((item, index) => `
+        <div class="bg-white rounded-2xl shadow-sm p-4 flex gap-4 items-center">
+          <img src="${item.image}" alt="${item.name}"
+            class="w-20 h-20 object-cover rounded-xl flex-shrink-0"/>
+          <div class="flex-1">
+            <h3 class="font-semibold text-gray-800 text-sm mb-1">${item.name}</h3>
+            <p class="text-[#1a1a2e] font-bold text-base">₹${item.price}</p>
+            <p class="text-gray-400 text-xs mt-1">Subtotal: ₹${item.price * item.qty}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="changeQty(${index}, -1)"
+              class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 font-bold text-sm transition">−</button>
+            <span class="w-6 text-center text-sm font-semibold">${item.qty}</span>
+            <button onclick="changeQty(${index}, 1)"
+              class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 font-bold text-sm transition">+</button>
+          </div>
+          <button onclick="removeItem(${index})"
+            class="text-red-400 hover:text-red-600 text-lg transition ml-2">🗑️</button>
+        </div>
+      `).join('');
+    }
+
+    function updateSummary(cart) {
+      const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const delivery = subtotal >= 999 ? 0 : 99;
+      const total = subtotal + delivery;
+
+      document.getElementById('subtotal').textContent = `₹${subtotal}`;
+      document.getElementById('delivery').textContent = delivery === 0 ? 'Free' : `₹${delivery}`;
+      document.getElementById('total').textContent = `₹${total}`;
+    }
+
+    function changeQty(index, change) {
+      const cart = JSON.parse(localStorage.getItem('cart')) || [];
+      cart[index].qty = Math.max(1, cart[index].qty + change);
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderItems(cart);
+      updateSummary(cart);
+    }
+
+    function removeItem(index) {
+      const cart = JSON.parse(localStorage.getItem('cart')) || [];
+      cart.splice(index, 1);
+      localStorage.setItem('cart', JSON.stringify(cart));
+      if (cart.length === 0) {
+        window.location.reload();
+      } else {
+        renderItems(cart);
+        updateSummary(cart);
+      }
+    }
+
+    async function placeOrder() {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert('Please login to place an order!');
+        window.location = 'login.html';
+        return;
+      }
+
+      const cart = JSON.parse(localStorage.getItem('cart')) || [];
+      const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const total = subtotal >= 999 ? subtotal : subtotal + 99;
+
+      try {
+        const res = await fetch(`${API}/orders`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            products: cart.map(item => ({
+              productId: item.id,
+              name: item.name,
+              price: item.price,
+              qty: item.qty,
+              image: item.image
+            })),
+            totalAmount: total
+          })
+        });
+
+        if (res.ok) {
+          localStorage.removeItem('cart');
+          alert('🎉 Order placed successfully!');
+          window.location = 'orders.html';
+        } else {
+          const data = await res.json();
+          alert(data.message || 'Failed to place order');
+        }
+      } catch (err) {
+        alert('Server error. Make sure backend is running.');
+      }
+    }
+
+    updateAuthLink();
+    loadCart();
+  </script>
+
+</body>
+</html>

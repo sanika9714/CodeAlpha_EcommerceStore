@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Orders - ShopEasy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- NAVBAR -->
+  <nav class="bg-[#1a1a2e] px-10 py-4 flex justify-between items-center sticky top-0 z-50">
+    <a href="index.html" class="text-white text-xl font-bold">🛍️ ShopEasy</a>
+    <div class="flex gap-6 items-center">
+      <a href="index.html" class="text-gray-300 hover:text-white text-sm">Home</a>
+      <a href="cart.html" class="text-gray-300 hover:text-white text-sm">🛒 Cart</a>
+      <a id="auth-link" href="login.html"
+        class="bg-white text-[#1a1a2e] text-xs font-semibold px-4 py-2 rounded-full hover:bg-gray-200 transition">
+        Login
+      </a>
+    </div>
+  </nav>
+
+  <div class="max-w-4xl mx-auto px-6 py-10">
+    <h1 class="text-3xl font-bold text-gray-800 mb-2">My Orders</h1>
+    <p class="text-gray-400 text-sm mb-8">Track all your ShopEasy purchases</p>
+
+    <!-- NOT LOGGED IN -->
+    <div id="not-logged-in" class="hidden text-center py-24">
+      <div class="text-6xl mb-4">🔒</div>
+      <p class="text-gray-400 text-lg mb-6">Please login to view your orders</p>
+      <a href="login.html"
+        class="bg-[#1a1a2e] text-white px-8 py-3 rounded-full text-sm font-semibold hover:bg-[#16213e] transition">
+        Login Now
+      </a>
+    </div>
+
+    <!-- LOADING -->
+    <div id="loading" class="text-center py-24">
+      <p class="text-gray-400">Loading your orders...</p>
+    </div>
+
+    <!-- NO ORDERS -->
+    <div id="no-orders" class="hidden text-center py-24">
+      <div class="text-6xl mb-4">📦</div>
+      <p class="text-gray-400 text-lg mb-6">You haven't placed any orders yet</p>
+      <a href="index.html"
+        class="bg-[#1a1a2e] text-white px-8 py-3 rounded-full text-sm font-semibold hover:bg-[#16213e] transition">
+        Start Shopping
+      </a>
+    </div>
+
+    <!-- ORDERS LIST -->
+    <div id="orders-list" class="hidden flex flex-col gap-6"></div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-[#1a1a2e] text-gray-400 text-center py-6 text-sm mt-10">
+    © 2026 ShopEasy. Built with by Sanika
+  </footer>
+
+  <script>
+    const API = 'http://localhost:5000/api';
+
+    function updateAuthLink() {
+      const user = localStorage.getItem('user');
+      const link = document.getElementById('auth-link');
+      if (user) {
+        const parsed = JSON.parse(user);
+        link.textContent = `👋 ${parsed.name.split(' ')[0]}`;
+        link.href = '#';
+        link.onclick = () => {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          window.location = 'index.html';
+        };
+      }
+    }
+
+    function getStatusColor(status) {
+      switch (status) {
+        case 'Pending':   return 'bg-yellow-100 text-yellow-700';
+        case 'Shipped':   return 'bg-blue-100 text-blue-700';
+        case 'Delivered': return 'bg-green-100 text-green-700';
+        case 'Cancelled': return 'bg-red-100 text-red-700';
+        default:          return 'bg-gray-100 text-gray-600';
+      }
+    }
+
+    function formatDate(dateStr) {
+      return new Date(dateStr).toLocaleDateString('en-IN', {
+        day: 'numeric', month: 'short', year: 'numeric'
+      });
+    }
+
+    async function loadOrders() {
+      const token = localStorage.getItem('token');
+
+      if (!token) {
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('not-logged-in').classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API}/orders/my`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        const orders = await res.json();
+        document.getElementById('loading').classList.add('hidden');
+
+        if (!orders.length) {
+          document.getElementById('no-orders').classList.remove('hidden');
+          return;
+        }
+
+        const container = document.getElementById('orders-list');
+        container.classList.remove('hidden');
+
+        container.innerHTML = orders.map(order => `
+          <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+
+            <!-- Order Header -->
+            <div class="flex flex-wrap justify-between items-center px-6 py-4 border-b border-gray-100">
+              <div>
+                <p class="text-xs text-gray-400 mb-1">Order ID</p>
+                <p class="font-mono text-xs text-gray-600">#${order._id.slice(-8).toUpperCase()}</p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 mb-1">Date</p>
+                <p class="text-sm text-gray-700">${formatDate(order.createdAt)}</p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 mb-1">Total</p>
+                <p class="text-sm font-bold text-[#1a1a2e]">₹${order.totalAmount}</p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-400 mb-1">Status</p>
+                <span class="text-xs font-semibold px-3 py-1 rounded-full ${getStatusColor(order.status)}">
+                  ${order.status}
+                </span>
+              </div>
+            </div>
+
+            <!-- Order Items -->
+            <div class="px-6 py-4 flex flex-col gap-3">
+              ${order.products.map(item => `
+                <div class="flex items-center gap-4">
+                  <img src="${item.image}" alt="${item.name}"
+                    class="w-14 h-14 object-cover rounded-xl flex-shrink-0"/>
+                  <div class="flex-1">
+                    <p class="text-sm font-semibold text-gray-800">${item.name}</p>
+                    <p class="text-xs text-gray-400">Qty: ${item.qty} × ₹${item.price}</p>
+                  </div>
+                  <p class="text-sm font-bold text-gray-700">₹${item.qty * item.price}</p>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Order Footer -->
+            <div class="px-6 py-3 bg-gray-50 flex justify-between items-center">
+              <p class="text-xs text-gray-400">
+                ${order.products.reduce((sum, p) => sum + p.qty, 0)} item(s)
+              </p>
+              <a href="index.html"
+                class="text-xs text-[#1a1a2e] font-semibold hover:underline">
+                Buy Again →
+              </a>
+            </div>
+          </div>
+        `).join('');
+
+      } catch (err) {
+        document.getElementById('loading').classList.add('hidden');
+        document.getElementById('orders-list').innerHTML =
+          '<p class="text-center text-gray-400 py-10">Failed to load orders. Make sure server is running.</p>';
+        document.getElementById('orders-list').classList.remove('hidden');
+      }
+    }
+
+    updateAuthLink();
+    loadOrders();
+  </script>
+
+</body>
+</html>
